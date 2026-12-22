@@ -232,7 +232,7 @@ public sealed class MetalPassEncoder : PassEncoder, IMetalPass
 
     protected override void SetViewportImpl(Viewport viewport)
     {
-        MetalApi.metalbinding_command_encoder_set_viewport(_encoder, viewport.X, viewport.Y, viewport.Width, viewport.Height);
+        MetalApi.metalbinding_command_encoder_set_viewport(_encoder, viewport.X, viewport.Y, viewport.Width, viewport.Height, viewport.MinDepth, viewport.MaxDepth);
     }
 
     protected override void DrawImpl(uint vertexCount, uint instanceCount, uint firstVertex, uint firstInstance)

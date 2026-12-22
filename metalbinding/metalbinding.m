@@ -277,14 +277,14 @@ void metalbinding_command_encoder_set_scissor(id<MTLRenderCommandEncoder> encode
     [encoder setScissorRect:rect];
 }
 
-void metalbinding_command_encoder_set_viewport(id<MTLRenderCommandEncoder> encoder, double x, double y, double w, double h) {
+void metalbinding_command_encoder_set_viewport(id<MTLRenderCommandEncoder> encoder, double x, double y, double w, double h, double znear, double zfar) {
     MTLViewport viewport = {};
     viewport.originX = x;
     viewport.originY = y;
     viewport.width = w;
     viewport.height = h;
-    viewport.znear = 0;
-    viewport.zfar = 1;
+    viewport.znear = znear;
+    viewport.zfar = zfar;
     [encoder setViewport:viewport];
 }
 

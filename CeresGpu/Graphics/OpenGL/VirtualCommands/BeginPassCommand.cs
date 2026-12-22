@@ -10,6 +10,7 @@ public class BeginPassCommand(GLPassBacking passBacking, GLFramebuffer framebuff
     {
         framebuffer.GetSize(out uint width, out uint height);
         gl.Viewport(0, 0, (int)width, (int)height);
+        gl.DepthRange(0, 1);
         gl.Scissor(0, 0, (int)width, (int)height);
         
         gl.BindFramebuffer(FramebufferTarget.DRAW_FRAMEBUFFER, framebuffer.FramebufferHandle);

@@ -79,7 +79,7 @@ namespace CeresGpu.MetalBinding
         public static extern void metalbinding_command_encoder_set_scissor(IntPtr encoder, int x, int y, uint w, uint h);
         
         [DllImport(DLL_NAME)]
-        public static extern void metalbinding_command_encoder_set_viewport(IntPtr encoder, double x, double y, double w, double h);
+        public static extern void metalbinding_command_encoder_set_viewport(IntPtr encoder, double x, double y, double w, double h, double znear, double zfar);
         
         [DllImport(DLL_NAME)]
         public static extern void metalbinding_command_encoder_set_front_facing_winding(IntPtr encoder, MTLWinding winding);

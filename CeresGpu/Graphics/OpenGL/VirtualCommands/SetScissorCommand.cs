@@ -19,6 +19,7 @@ public class SetViewportCommand(Viewport viewport, uint _attachmentHeight) : IVi
     {
         // OpenGL viewport coords originate from bottom-left, CeresGPU viewport coords originate from top-left.
         float y = _attachmentHeight - viewport.Y - viewport.Height;
-        gl.Viewport((int)MathF.Round(viewport.X), (int)MathF.Round(y), (int)MathF.Round(viewport.Width), (int)MathF.Round(viewport.Height)); 
+        gl.Viewport((int)MathF.Round(viewport.X), (int)MathF.Round(y), (int)MathF.Round(viewport.Width), (int)MathF.Round(viewport.Height));
+        gl.DepthRange(viewport.MinDepth, viewport.MaxDepth);
     }
 }

@@ -241,7 +241,7 @@ public sealed class VulkanCommandEncoder : PassEncoder, IVulkanCommandEncoder, I
     protected override void SetViewportImpl(Viewport viewport)
     {
         // Silk.NET.Vulkan.Viewport vkViewport = new (viewport.X, viewport.Y, viewport.Width, viewport.Height, 0f, 1f);
-        Silk.NET.Vulkan.Viewport vkViewport = new (viewport.X, viewport.Height - viewport.Y, viewport.Width, -viewport.Height, 0f, 1f);
+        Silk.NET.Vulkan.Viewport vkViewport = new (viewport.X, viewport.Height - viewport.Y, viewport.Width, -viewport.Height, viewport.MinDepth, viewport.MaxDepth);
         _renderer.Vk.CmdSetViewport(_commandBuffer, 0, 1, in vkViewport);
     }
 
