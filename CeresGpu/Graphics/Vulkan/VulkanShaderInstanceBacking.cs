@@ -93,7 +93,7 @@ public sealed class VulkanShaderInstanceBacking : IShaderInstanceBacking, IDefer
         _storageBuffersByBinding[GetBinding(in info)] = (IVulkanBuffer)buffer;
     }
 
-    public void SetTextureDescriptor(ITexture texture, in DescriptorInfo info)
+    public void SetTextureDescriptor(ISampleable texture, in DescriptorInfo info)
     {
         _texturesByBinding[GetBinding(in info)] = (IVulkanTexture)texture;
     }

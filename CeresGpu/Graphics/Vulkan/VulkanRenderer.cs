@@ -46,7 +46,7 @@ public sealed class VulkanRenderer : IRenderer
     /// <summary>
     /// Contains the passes that are to be submitted this frame.
     /// </summary>
-    private readonly HashSet<VulkanCommandEncoder> _passesToSubmit = new();
+    private readonly HashSet<IVulkanCommandEncoder> _passesToSubmit = new();
     
     // NOTE: These are just anchors, and are not to be submitted.
     private readonly VulkanCommandEncoderAnchor _encoderListStart = new();
@@ -609,27 +609,30 @@ public sealed class VulkanRenderer : IRenderer
         return new VulkanShaderInstanceBacking(this, backing);
     }
 
-    public bool IsPassRegistered<TRenderPass>() where TRenderPass : IRenderPass
-    {
-        return _passBackings.ContainsKey(typeof(TRenderPass));
-    }
+    // public bool IsPassRegistered<TRenderPass>() where TRenderPass : IRenderPass
+    // {
+    //     return _passBackings.ContainsKey(typeof(TRenderPass));
+    // }
+    //
+    // public void RegisterPassType<TRenderPass>(RenderPassDefinition definition) where TRenderPass : IRenderPass
+    // {
+    //     _passBackings.Add(typeof(TRenderPass), new VulkanPassBacking(this, definition));
+    // }
 
-    public void RegisterPassType<TRenderPass>(RenderPassDefinition definition) where TRenderPass : IRenderPass
+    private VulkanPassBacking GetPassBacking(IRenderPass pass)
     {
-        _passBackings.Add(typeof(TRenderPass), new VulkanPassBacking(this, definition));
-    }
-
-    private VulkanPassBacking GetPassBackingOrThrow(Type passType)
-    {
-        if (!_passBackings.TryGetValue(passType, out VulkanPassBacking? passBacking)) {
-            throw new InvalidOperationException($"Pass of type {passType} has not been registered. You must call RegisterPassType first.");
+        Type type = pass.GetType();
+        if (!_passBackings.TryGetValue(type, out VulkanPassBacking? passBacking)) {
+            RenderPassDefinition def = pass.GetPassDefinition(this);
+            passBacking = new VulkanPassBacking(this, def);
+            _passBackings[type] = passBacking;
         }
         return passBacking;
     }
     
     public IPipeline<TShader, TVertexBufferLayout> CreatePipeline<TShader, TVertexBufferLayout>(
         PipelineDefinition definition,
-        ReadOnlySpan<Type> compatiblePasses,
+        ReadOnlySpan<IRenderPass> compatiblePasses,
         TShader shader,
         TVertexBufferLayout vertexBufferLayout
     )
@@ -638,16 +641,19 @@ public sealed class VulkanRenderer : IRenderer
     {
         VulkanPassBacking[] compatiblePassBackings = new VulkanPassBacking[compatiblePasses.Length];
         for (int i = 0; i < compatiblePasses.Length; ++i) {
-            compatiblePassBackings[i] = GetPassBackingOrThrow(compatiblePasses[i]);
+            compatiblePassBackings[i] = GetPassBacking(compatiblePasses[i]);
         }
         
         return new VulkanPipeline<TShader, TVertexBufferLayout>(this, definition, compatiblePassBackings, shader, vertexBufferLayout);
     }
 
-    public IFramebuffer CreateFramebuffer<TRenderPass>(ReadOnlySpan<IRenderTarget> colorAttachments, IRenderTarget? depthStencilAttachment) where TRenderPass : IRenderPass
+    public IFramebuffer<TRenderPass> CreateFramebuffer<TRenderPass>(
+        TRenderPass pass,
+        ReadOnlySpan<IRenderTarget> colorAttachments, IRenderTarget? depthStencilAttachment) 
+        where TRenderPass : IRenderPass
     {
-        VulkanPassBacking passBacking = GetPassBackingOrThrow(typeof(TRenderPass));
-        return new VulkanFramebuffer(this, passBacking, colorAttachments, depthStencilAttachment);
+        VulkanPassBacking passBacking = GetPassBacking(pass);
+        return new VulkanFramebuffer<TRenderPass>(this, passBacking, colorAttachments, depthStencilAttachment);
     }
 
     public IRenderTarget CreateRenderTarget(ColorFormat format, bool matchesSwapchainSize, uint width, uint height)
@@ -673,21 +679,22 @@ public sealed class VulkanRenderer : IRenderer
 
     public IPassEncoder CreatePassEncoder<TRenderPass>(
         TRenderPass pass,
+        IFramebuffer<TRenderPass> framebuffer,
         IPassEncoder? occursBefore
     )
         where TRenderPass : IRenderPass
     {
-        if (pass.Framebuffer is not VulkanFramebuffer vkFramebuffer) {
-            throw new ArgumentException("Backend type of pass is not compatible with this renderer.", nameof(pass));
+        if (framebuffer is not VulkanFramebuffer<TRenderPass> vkFramebuffer) {
+            throw new ArgumentException("Backend type of framebuffer is not compatible with this renderer.", nameof(framebuffer));
         }
         
-        VulkanPassBacking passBacking = GetPassBackingOrThrow(typeof(TRenderPass));
-        VulkanCommandEncoder encoder = new(this, passBacking, vkFramebuffer);
+        VulkanPassBacking passBacking = GetPassBacking(pass);
+        VulkanCommandEncoder<TRenderPass> encoder = new(this, passBacking, vkFramebuffer);
         
         if (occursBefore == null) {
             encoder.InsertAfter(_encoderListEnd.Prev!);
         } else {
-            encoder.InsertBefore((VulkanCommandEncoder)occursBefore);
+            encoder.InsertBefore((IVulkanCommandEncoder)occursBefore);
         }
 
         _passesToSubmit.Add(encoder);
@@ -748,7 +755,8 @@ public sealed class VulkanRenderer : IRenderer
         }
         
         // Dispose all command encoders -- this will defer deletion of the underlying command buffers appropriately.
-        foreach (VulkanCommandEncoder encoder in _passesToSubmit) {
+        // TODO: The comment above says defered, but dispose disposes of the command encoders
+        foreach (IVulkanCommandEncoder encoder in _passesToSubmit) {
             encoder.Dispose();
         }
         _passesToSubmit.Clear();

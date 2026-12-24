@@ -46,7 +46,7 @@ struct HashableFramebufferPermutation : IEquatable<HashableFramebufferPermutatio
     }
 }
 
-public class VulkanFramebuffer : IFramebuffer
+public class VulkanFramebuffer<TRenderPass> : IFramebuffer<TRenderPass> where TRenderPass : IRenderPass
 {
     private record struct ColorAttachment(IVulkanRenderTarget? RenderTarget, Vector4 ClearColor);
     

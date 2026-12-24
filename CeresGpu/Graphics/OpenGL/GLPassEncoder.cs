@@ -38,7 +38,7 @@ public class GLPassState
 {
 }
 
-public sealed class GLPassEncoder : PassEncoder, IGLPass 
+public sealed class GLPassEncoder<TRenderPass> : PassEncoder, IGLPass where TRenderPass : IRenderPass 
 {
     private readonly GLRenderer _renderer;
    
@@ -84,11 +84,11 @@ public sealed class GLPassEncoder : PassEncoder, IGLPass
         Prev = other;
     }
 
-    public GLPassEncoder(GLRenderer renderer, GLPassBacking passBacking, GLFramebuffer framebuffer)
+    public GLPassEncoder(GLRenderer renderer, GLPassBacking passBacking, GLFramebuffer<TRenderPass> framebuffer)
     {
         _renderer = renderer;
         framebuffer.GetSize(out _attachmentWidth, out _attachmentHeight);
-        _commands.Add(new BeginPassCommand(passBacking, framebuffer));
+        _commands.Add(new BeginPassCommand<TRenderPass>(passBacking, framebuffer));
     }
         
     protected override void SetPipelineImpl<TShader, TVertexBufferLayout>(

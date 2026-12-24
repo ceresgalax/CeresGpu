@@ -35,16 +35,16 @@ namespace CeresGpu.Graphics.OpenGL
         /// <summary>
         /// Contains the passes that are to be submitted this frame.
         /// </summary>
-        private readonly HashSet<GLPassEncoder> _passesToSubmit = new();
+        private readonly HashSet<IGLPass> _passesToSubmit = new();
     
         // NOTE: These are just anchors, and are not to be submitted.
         private readonly GLPassAnchor _encoderListStart = new();
         private readonly GLPassAnchor _encoderListEnd = new();
 
         private readonly GLSwapchainTarget _swapchainTarget = new();
-        private readonly GLFramebuffer _swapchainBlitSrcFramebuffer;
+        private readonly UntypedGLFramebuffer _swapchainBlitSrcFramebuffer;
         
-        private readonly List<WeakReference<GLRenderBuffer>> _swapchainSizedRenderBuffers = [];
+        private readonly List<WeakReference<IGLResizableRenderTarget>> _swapchainSizedRenderTargets = [];
         
         public GLRenderer(GLFWWindow window, bool isDebugContext = false)
         {
@@ -87,7 +87,7 @@ namespace CeresGpu.Graphics.OpenGL
             FallbackSampler = (GLSampler)CreateSampler(default);
             
             _swapchainTarget.InnerBuffer = new GLRenderBuffer(this, true, ColorFormat.R8G8B8A8_UNORM, default, true, 1, 1);
-            _swapchainBlitSrcFramebuffer = new GLFramebuffer(this, new GLPassBacking(new RenderPassDefinition {
+            _swapchainBlitSrcFramebuffer = new UntypedGLFramebuffer(this, new GLPassBacking(new RenderPassDefinition {
                 ColorAttachments = [
                     new ColorAttachment { Format = ColorFormat.R8G8B8A8_UNORM, LoadAction = LoadAction.DontCare }
                 ],
@@ -147,27 +147,30 @@ namespace CeresGpu.Graphics.OpenGL
             return new GLShaderInstanceBacking(this, shader);
         }
 
-        public bool IsPassRegistered<TRenderPass>() where TRenderPass : IRenderPass
-        {
-            return _passBackings.ContainsKey(typeof(TRenderPass));
-        }
-
-        public void RegisterPassType<TRenderPass>(RenderPassDefinition definition) where TRenderPass : IRenderPass
-        {
-            _passBackings.Add(typeof(TRenderPass), new GLPassBacking(definition));
-        }
+        // public bool IsPassRegistered<TRenderPass>() where TRenderPass : IRenderPass
+        // {
+        //     return _passBackings.ContainsKey(typeof(TRenderPass));
+        // }
+        //
+        // public void RegisterPassType<TRenderPass>(RenderPassDefinition definition) where TRenderPass : IRenderPass
+        // {
+        //     _passBackings.Add(typeof(TRenderPass), new GLPassBacking(definition));
+        // }
         
-        private GLPassBacking GetPassBackingOrThrow(Type passType)
+        private GLPassBacking GetPassBacking(IRenderPass pass)
         {
-            if (!_passBackings.TryGetValue(passType, out GLPassBacking? passBacking)) {
-                throw new InvalidOperationException($"Pass of type {passType} has not been registered. You must call RegisterPassType first.");
+            Type type = pass.GetType();
+            if (!_passBackings.TryGetValue(type, out GLPassBacking? passBacking)) {
+                RenderPassDefinition def = pass.GetPassDefinition(this);
+                passBacking = new GLPassBacking(def);
+                _passBackings[type] = passBacking;
             }
             return passBacking;
         }
 
         public IPipeline<TShader, TVertexBufferLayout> CreatePipeline<TShader, TVertexBufferLayout>(
             PipelineDefinition definition,
-            ReadOnlySpan<Type> compatiblePasses,
+            ReadOnlySpan<IRenderPass> compatiblePasses,
             TShader shader,
             TVertexBufferLayout vertexBufferLayout
         )
@@ -177,32 +180,38 @@ namespace CeresGpu.Graphics.OpenGL
             return new GLPipeline<TShader, TVertexBufferLayout>(definition, shader, vertexBufferLayout);
         }
 
-        public IFramebuffer CreateFramebuffer<TRenderPass>(ReadOnlySpan<IRenderTarget> colorAttachments, IRenderTarget? depthStencilAttachment) where TRenderPass : IRenderPass
+        public IFramebuffer<TRenderPass> CreateFramebuffer<TRenderPass>(
+            TRenderPass renderPass,    
+            ReadOnlySpan<IRenderTarget> colorAttachments, IRenderTarget? depthStencilAttachment
+        ) 
+            where TRenderPass : IRenderPass
         {
-            GLPassBacking passBacking = GetPassBackingOrThrow(typeof(TRenderPass));
-            return new GLFramebuffer(this, passBacking, colorAttachments, depthStencilAttachment);
+            GLPassBacking passBacking = GetPassBacking(renderPass);
+            return new GLFramebuffer<TRenderPass>(this, passBacking, colorAttachments, depthStencilAttachment);
         }
 
         public IRenderTarget CreateRenderTarget(ColorFormat format, bool matchSwapchainSize, uint width, uint height)
         {
             width = matchSwapchainSize ? _swapchainTarget.Width : width;
             height = matchSwapchainSize ? _swapchainTarget.Height : height;
-            GLRenderBuffer buffer = new GLRenderBuffer(this, true, format, default, matchSwapchainSize, width, height);
+            GLTextureRenderTarget target = new(this, true, format, default, matchSwapchainSize, width, height);
             if (matchSwapchainSize) {
-                _swapchainSizedRenderBuffers.Add(new WeakReference<GLRenderBuffer>(buffer));
+                _swapchainSizedRenderTargets.Add(new WeakReference<IGLResizableRenderTarget>(target));
             }
-            return buffer;
+            return target;
         }
 
         public IRenderTarget CreateRenderTarget(DepthStencilFormat format, bool matchSwapchainSize, uint width, uint height)
         {
             width = matchSwapchainSize ? _swapchainTarget.Width : width;
             height = matchSwapchainSize ? _swapchainTarget.Height : height;
-            GLRenderBuffer buffer = new GLRenderBuffer(this, false, default, format, matchSwapchainSize, width, height);
+            IGLResizableRenderTarget target = GLTextureRenderTarget.IsSupported(format)
+                ? new GLTextureRenderTarget(this, false, default, format, matchSwapchainSize, width, height)
+                : new GLRenderBuffer(this, false, default, format, matchSwapchainSize, width, height);
             if (matchSwapchainSize) {
-                _swapchainSizedRenderBuffers.Add(new WeakReference<GLRenderBuffer>(buffer));
+                _swapchainSizedRenderTargets.Add(new WeakReference<IGLResizableRenderTarget>(target));
             }
-            return buffer;
+            return target;
         }
 
         public IRenderTarget GetSwapchainColorTarget()
@@ -210,19 +219,21 @@ namespace CeresGpu.Graphics.OpenGL
             return _swapchainTarget;
         }
 
-        public IPassEncoder CreatePassEncoder<TRenderPass>(TRenderPass pass, IPassEncoder? occursBefore) where TRenderPass : IRenderPass
+        public IPassEncoder CreatePassEncoder<TRenderPass>(
+            TRenderPass renderPass,
+            IFramebuffer<TRenderPass> framebuffer, IPassEncoder? occursBefore) where TRenderPass : IRenderPass
         {
-            if (pass.Framebuffer is not GLFramebuffer framebuffer) {
-                throw new ArgumentException("Backend type of pass is not compatible with this renderer.", nameof(pass));
+            if (framebuffer is not GLFramebuffer<TRenderPass> glFramebuffer) {
+                throw new ArgumentException("Framebuffer is not compatible with this renderer.", nameof(framebuffer));
             }
             
-            GLPassBacking passBacking = GetPassBackingOrThrow(typeof(TRenderPass));
-            GLPassEncoder encoder = new(this, passBacking, framebuffer);
+            GLPassBacking passBacking = GetPassBacking(renderPass);
+            GLPassEncoder<TRenderPass> encoder = new(this, passBacking, glFramebuffer);
             
             if (occursBefore == null) {
                 encoder.InsertAfter(_encoderListEnd.Prev!);
             } else {
-                encoder.InsertBefore((GLPassEncoder)occursBefore);
+                encoder.InsertBefore((IGLPass)occursBefore);
             }
 
             _passesToSubmit.Add(encoder);
@@ -250,7 +261,7 @@ namespace CeresGpu.Graphics.OpenGL
             // Now blit our fake swapchain renderbuffer onto the actual backbuffer
             gl.Viewport(0, 0, (int)_swapchainTarget.Width, (int)_swapchainTarget.Height);
             gl.Scissor(0, 0, (int)_swapchainTarget.Width, (int)_swapchainTarget.Height);
-            gl.BindFramebuffer(FramebufferTarget.READ_FRAMEBUFFER, _swapchainBlitSrcFramebuffer!.FramebufferHandle);
+            gl.BindFramebuffer(FramebufferTarget.READ_FRAMEBUFFER, _swapchainBlitSrcFramebuffer.FramebufferHandle);
             gl.BindFramebuffer(FramebufferTarget.DRAW_FRAMEBUFFER, 0);
             gl.BlitFramebuffer(
                 0, 0, (int)_swapchainTarget.Width, (int)_swapchainTarget.Height,
@@ -278,9 +289,9 @@ namespace CeresGpu.Graphics.OpenGL
                 
                 // Re-size all the swapchain-sized render targets to match
 
-                foreach (WeakReference<GLRenderBuffer> bufferRef in _swapchainSizedRenderBuffers) {
+                foreach (WeakReference<IGLResizableRenderTarget> targetRef in _swapchainSizedRenderTargets) {
                     // TODO: Removed garbage collected target references from this list? 
-                    if (bufferRef.TryGetTarget(out GLRenderBuffer? target)) {
+                    if (targetRef.TryGetTarget(out IGLResizableRenderTarget? target)) {
                         target.Resize((uint)framebufferWidth, (uint)framebufferHeight);
                     }
                 }

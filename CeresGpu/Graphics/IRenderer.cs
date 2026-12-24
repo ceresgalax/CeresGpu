@@ -25,30 +25,32 @@ namespace CeresGpu.Graphics
         IShaderBacking CreateShaderBacking(IShader shader);
         IShaderInstanceBacking CreateShaderInstanceBacking(IShader shader);
 
-        bool IsPassRegistered<TRenderPass>() where TRenderPass : IRenderPass;
-        void RegisterPassType<TRenderPass>(RenderPassDefinition definition) where TRenderPass : IRenderPass;
+        // bool IsPassRegistered<TRenderPass>() where TRenderPass : IRenderPass;
+        // void RegisterPassType<TRenderPass>(RenderPassDefinition definition) where TRenderPass : IRenderPass;
         
         IPipeline<TShader, TVertexBufferLayout> CreatePipeline<TShader, TVertexBufferLayout>(
             PipelineDefinition definition,
-            ReadOnlySpan<Type> supportedRenderPasses,
+            ReadOnlySpan<IRenderPass> supportedRenderPasses,
             TShader shader,
             TVertexBufferLayout vertexBufferLayout
         )
             where TShader : IShader
             where TVertexBufferLayout : IVertexBufferLayout<TShader>;
 
-        IFramebuffer CreateFramebuffer<TRenderPass>(ReadOnlySpan<IRenderTarget> colorAttachments, IRenderTarget? depthStencilAttachment)
+        IFramebuffer<TRenderPass> CreateFramebuffer<TRenderPass>(
+            TRenderPass renderPass, ReadOnlySpan<IRenderTarget> colorAttachments, IRenderTarget? depthStencilAttachment
+        )  
             where TRenderPass : IRenderPass;
 
         IRenderTarget CreateRenderTarget(ColorFormat format, bool matchSwapchainSize, uint width, uint height);
         IRenderTarget CreateRenderTarget(DepthStencilFormat format, bool matchSwapchainSize, uint width, uint height);
         IRenderTarget GetSwapchainColorTarget();
         
-        /// <summary>
-        /// Create a pass which renders to the given attachments.
-        /// </summary>
-        /// <returns>The created pass</returns>
-        IPassEncoder CreatePassEncoder<TRenderPass>(TRenderPass pass, IPassEncoder? occursBefore = null)
+        IPassEncoder CreatePassEncoder<TRenderPass>(
+            TRenderPass renderPass,
+            IFramebuffer<TRenderPass> framebuffer,
+            IPassEncoder? occursBefore = null
+        )
             where TRenderPass : IRenderPass;
 
         void Present(float minimumElapsedSeocnds);

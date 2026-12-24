@@ -4,7 +4,7 @@ using Buffer = Silk.NET.Vulkan.Buffer;
 
 namespace CeresGpu.Graphics.Vulkan;
 
-public interface IVulkanCommandEncoder
+public interface IVulkanCommandEncoder : IDisposable
 {
     IVulkanCommandEncoder? Prev { get; set; }
     IVulkanCommandEncoder? Next { get; set; }
@@ -13,7 +13,7 @@ public interface IVulkanCommandEncoder
     void Finish();
 }
 
-public class VulkanCommandEncoderAnchor : IVulkanCommandEncoder
+public sealed class VulkanCommandEncoderAnchor : IVulkanCommandEncoder
 {
     public IVulkanCommandEncoder? Prev { get; set; }
     public IVulkanCommandEncoder? Next { get; set; }
@@ -31,9 +31,15 @@ public class VulkanCommandEncoderAnchor : IVulkanCommandEncoder
         Next = endAnchor;
         endAnchor.Prev = this;
     }
+
+    public void Dispose()
+    {
+        // Nothing we own to dispose.
+    }
 }
 
-public sealed class VulkanCommandEncoder : PassEncoder, IVulkanCommandEncoder, IDeferredDisposable 
+public sealed class VulkanCommandEncoder<TRenderPass> : PassEncoder, IVulkanCommandEncoder, IDeferredDisposable 
+    where TRenderPass : IRenderPass
 {
     private readonly VulkanRenderer _renderer;
     private readonly VulkanPassBacking _passBacking;
@@ -43,7 +49,7 @@ public sealed class VulkanCommandEncoder : PassEncoder, IVulkanCommandEncoder, I
 
     private bool _isFinished;
     
-    public unsafe VulkanCommandEncoder(VulkanRenderer renderer, VulkanPassBacking passBacking, VulkanFramebuffer framebuffer)
+    public unsafe VulkanCommandEncoder(VulkanRenderer renderer, VulkanPassBacking passBacking, VulkanFramebuffer<TRenderPass> framebuffer)
     {
         _renderer = renderer;
         _passBacking = passBacking;

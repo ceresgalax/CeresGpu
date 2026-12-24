@@ -537,7 +537,7 @@ def generate_shader_cs_class(f: SourceWriter, shader: Shader):
         for texture in reflection.textures:
             stage_name = 'vertex' if stage == ShaderStage.VERTEX else 'fragment'
             f.write_line(
-                f'public void Set{texture.name}(ITexture texture)',
+                f'public void Set{texture.name}(ISampleable texture)',
                 '{',
                 f'    _backing.SetTextureDescriptor(texture, in {class_name}.Descriptors[{descriptor_index}]);',
                 '}',

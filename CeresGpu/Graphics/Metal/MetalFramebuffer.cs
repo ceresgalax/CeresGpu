@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace CeresGpu.Graphics.Metal;
 
-public sealed class MetalFramebuffer : IFramebuffer
+public sealed class MetalFramebuffer<TRenderPass> : IFramebuffer<TRenderPass> where TRenderPass : IRenderPass
 {
     public record struct ColorAttachment(IMetalRenderTarget RenderTarget, Vector4 ClearColor);
     

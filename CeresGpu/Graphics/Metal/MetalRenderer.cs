@@ -28,7 +28,7 @@ namespace CeresGpu.Graphics.Metal
         /// <summary>
         /// Contains the passes that are to be submitted this frame.
         /// </summary>
-        private readonly HashSet<MetalPassEncoder> _passesToSubmit = new();
+        private readonly HashSet<IMetalPass> _passesToSubmit = new();
     
         // NOTE: These are just anchors, and are not to be submitted.
         private readonly MetalPassAnchor _encoderListStart = new();
@@ -107,27 +107,31 @@ namespace CeresGpu.Graphics.Metal
             return new MetalShaderInstanceBacking(this, (MetalShaderBacking)shader.Backing!);
         }
 
-        public bool IsPassRegistered<TRenderPass>() where TRenderPass : IRenderPass
-        {
-            return _passBackings.ContainsKey(typeof(TRenderPass));
-        }
+        // public bool IsPassRegistered<TRenderPass>() where TRenderPass : IRenderPass
+        // {
+        //     return _passBackings.ContainsKey(typeof(TRenderPass));
+        // }
+        //
+        // public void RegisterPassType<TRenderPass>(RenderPassDefinition definition) where TRenderPass : IRenderPass
+        // {
+        //     _passBackings.Add(typeof(TRenderPass), new MetalPassBacking(definition));
+        // }
 
-        public void RegisterPassType<TRenderPass>(RenderPassDefinition definition) where TRenderPass : IRenderPass
+        private MetalPassBacking GetPassBacking(IRenderPass renderPass) 
         {
-            _passBackings.Add(typeof(TRenderPass), new MetalPassBacking(definition));
-        }
-        
-        private MetalPassBacking GetPassBackingOrThrow(Type passType)
-        {
-            if (!_passBackings.TryGetValue(passType, out MetalPassBacking? passBacking)) {
-                throw new InvalidOperationException($"Pass of type {passType} has not been registered. You must call RegisterPassType first.");
+            Type type = renderPass.GetType();
+            if (!_passBackings.TryGetValue(type, out MetalPassBacking? passBacking)) {
+                // Make the pass backing now.
+                RenderPassDefinition def = renderPass.GetPassDefinition(this);
+                passBacking = new MetalPassBacking(def);
+                _passBackings[type] = passBacking;
             }
             return passBacking;
         }
 
         public IPipeline<TShader, TVertexBufferLayout> CreatePipeline<TShader, TVertexBufferLayout>(
             PipelineDefinition definition,
-            ReadOnlySpan<Type> compatiblePasses,
+            ReadOnlySpan<IRenderPass> compatiblePasses,
             TShader shader,
             TVertexBufferLayout layout
         )
@@ -139,15 +143,17 @@ namespace CeresGpu.Graphics.Metal
             
             MetalPassBacking[] compatiblePassBackings = new MetalPassBacking[compatiblePasses.Length];
             for (int i = 0; i < compatiblePasses.Length; ++i) {
-                compatiblePassBackings[i] = GetPassBackingOrThrow(compatiblePasses[i]);
+                compatiblePassBackings[i] = GetPassBacking(compatiblePasses[i]);
             }
             return new MetalPipeline<TShader, TVertexBufferLayout>(this, definition, compatiblePassBackings, shader, layout);
         }
 
-        public IFramebuffer CreateFramebuffer<TRenderPass>(ReadOnlySpan<IRenderTarget> colorAttachments, IRenderTarget? depthStencilAttachment) where TRenderPass : IRenderPass
+        public IFramebuffer<TRenderPass> CreateFramebuffer<TRenderPass>(
+            TRenderPass renderPass, ReadOnlySpan<IRenderTarget> colorAttachments, IRenderTarget? depthStencilAttachment)
+            where TRenderPass : IRenderPass
         {
-            MetalPassBacking passBacking = GetPassBackingOrThrow(typeof(TRenderPass));
-            return new MetalFramebuffer(passBacking, colorAttachments, depthStencilAttachment);
+            MetalPassBacking passBacking = GetPassBacking(renderPass);
+            return new MetalFramebuffer<TRenderPass>(passBacking, colorAttachments, depthStencilAttachment);
         }
 
         public IRenderTarget CreateRenderTarget(ColorFormat format, bool matchSwapchainSize, uint width, uint height)
@@ -180,23 +186,28 @@ namespace CeresGpu.Graphics.Metal
             return _swapchainTarget;
         }
 
-        public IPassEncoder CreatePassEncoder<TRenderPass>(TRenderPass pass, IPassEncoder? occursBefore) where TRenderPass : IRenderPass
+        public IPassEncoder CreatePassEncoder<TRenderPass>(
+            TRenderPass renderPass,
+            IFramebuffer<TRenderPass> framebuffer,
+            IPassEncoder? occursBefore
+        ) 
+            where TRenderPass : IRenderPass
         {
             // TODO: Maybe we can be smarter and only acquire the drawable if the framebuffer uses a swapchain target?
             // We need to acquire the drawable as late as possible.
             EnsureDrawableAcquired();
 
-            if (pass.Framebuffer is not MetalFramebuffer framebuffer) {
-                throw new ArgumentOutOfRangeException(nameof(pass), "Incompatible framebuffer");
+            if (framebuffer is not MetalFramebuffer<TRenderPass> metalFramebuffer) {
+                throw new ArgumentOutOfRangeException(nameof(framebuffer), "Incompatible framebuffer");
             }
             
-            MetalPassBacking passBacking = GetPassBackingOrThrow(typeof(TRenderPass));
-            MetalPassEncoder encoder = new MetalPassEncoder(this, passBacking, framebuffer);
+            MetalPassBacking passBacking = GetPassBacking(renderPass);
+            MetalPassEncoder<TRenderPass> encoder = new(this, passBacking, metalFramebuffer);
 
             if (occursBefore == null) {
                 encoder.InsertAfter(_encoderListEnd.Prev!);
             } else {
-                encoder.InsertBefore((MetalPassEncoder)occursBefore);
+                encoder.InsertBefore((IMetalPass)occursBefore);
             }
 
             _passesToSubmit.Add(encoder);

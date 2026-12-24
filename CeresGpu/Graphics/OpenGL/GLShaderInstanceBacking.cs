@@ -13,7 +13,7 @@ public sealed class GLShaderInstanceBacking : IShaderInstanceBacking
         
     private readonly Dictionary<GLDescriptorBindingInfo, IGLBuffer> _uniformBuffersByBinding = [];
     private readonly Dictionary<GLDescriptorBindingInfo, IGLBuffer> _storageBuffersByBinding = [];
-    private readonly Dictionary<GLDescriptorBindingInfo, GLTexture> _texturesByBinding = [];
+    private readonly Dictionary<GLDescriptorBindingInfo, IGLSampleable> _texturesByBinding = [];
     private readonly Dictionary<GLDescriptorBindingInfo, GLSampler> _samplersByBinding = [];
         
     public GLShaderInstanceBacking(GLRenderer renderer, IShader shader)
@@ -65,9 +65,9 @@ public sealed class GLShaderInstanceBacking : IShaderInstanceBacking
         _storageBuffersByBinding[GetBinding(in info)] = (IGLBuffer)buffer;
     }
 
-    public void SetTextureDescriptor(ITexture texture, in DescriptorInfo info)
+    public void SetTextureDescriptor(ISampleable texture, in DescriptorInfo info)
     {
-        _texturesByBinding[GetBinding(in info)] = (GLTexture)texture;
+        _texturesByBinding[GetBinding(in info)] = (IGLSampleable)texture;
     }
 
     public void SetSamplerDescriptor(ISampler sampler, in DescriptorInfo info)
@@ -103,7 +103,7 @@ public sealed class GLShaderInstanceBacking : IShaderInstanceBacking
             gl.BindBufferBase(BufferTargetARB.SHADER_STORAGE_BUFFER, binding.Location, buffer.GetHandleForCurrentFrame());
         }
             
-        foreach ((GLDescriptorBindingInfo binding, GLTexture texture) in _texturesByBinding) {
+        foreach ((GLDescriptorBindingInfo binding, IGLSampleable texture) in _texturesByBinding) {
             if (!_samplersByBinding.TryGetValue(binding, out GLSampler? sampler)) {
                 sampler = _renderer.FallbackSampler;
             }

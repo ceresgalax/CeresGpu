@@ -29,7 +29,8 @@ class MetalPassAnchor : IMetalPass
     }
 }
 
-public sealed class MetalPassEncoder : PassEncoder, IMetalPass
+public sealed class MetalPassEncoder<TRenderPass> : PassEncoder, IMetalPass
+    where TRenderPass : IRenderPass
 {
     private readonly MetalRenderer _renderer;
     private readonly MetalPassBacking _passBacking;
@@ -43,7 +44,7 @@ public sealed class MetalPassEncoder : PassEncoder, IMetalPass
     
     private MetalShaderInstanceBacking? _shaderInstanceBacking;
 
-    public MetalPassEncoder(MetalRenderer renderer, MetalPassBacking passBacking, MetalFramebuffer framebuffer)
+    public MetalPassEncoder(MetalRenderer renderer, MetalPassBacking passBacking, MetalFramebuffer<TRenderPass> framebuffer)
     {
         _renderer = renderer;
         _passBacking = passBacking;
@@ -55,7 +56,7 @@ public sealed class MetalPassEncoder : PassEncoder, IMetalPass
             }
 
             for (int i = 0; i < passBacking.Definition.ColorAttachments.Length; ++i) {
-                ref readonly MetalFramebuffer.ColorAttachment attachment = ref framebuffer.ColorAttachments[i];
+                ref readonly MetalFramebuffer<TRenderPass>.ColorAttachment attachment = ref framebuffer.ColorAttachments[i];
 
                 MetalApi.MTLLoadAction metalLoadAction =
                     MetalRenderPassUtil.TranslateLoadAction(passBacking.Definition.ColorAttachments[i].LoadAction);

@@ -21,8 +21,7 @@ public struct RenderPassDefinition
     public DepthStencilAttachment? DepthStencilAttachment;
 }
 
-// TODO: Rename IRenderPass to IFramebuffer and IFramebuffer to IFramebufferBacking.
-public interface IRenderPass : IDisposable
+public interface IRenderPass
 {
-    IFramebuffer Framebuffer { get; }
+    RenderPassDefinition GetPassDefinition(IRenderer renderer);
 }

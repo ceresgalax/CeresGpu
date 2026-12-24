@@ -4,7 +4,18 @@ using CeresGL;
 
 namespace CeresGpu.Graphics.OpenGL;
 
-public sealed class GLFramebuffer : IFramebuffer
+
+public class GLFramebuffer<TRenderPass> : UntypedGLFramebuffer, IFramebuffer<TRenderPass> where TRenderPass : IRenderPass
+{
+    public GLFramebuffer(
+        GLRenderer renderer, GLPassBacking passBacking, ReadOnlySpan<IRenderTarget> colorAttachments, 
+        IRenderTarget? depthStencilAttachment)
+    :base(renderer, passBacking, colorAttachments, depthStencilAttachment)
+    {
+    }
+}
+
+public class UntypedGLFramebuffer 
 {
     public record struct ColorAttachment(IGLRenderTarget? RenderTarget, Vector4 ClearColor);
 
@@ -24,7 +35,7 @@ public sealed class GLFramebuffer : IFramebuffer
 
     public readonly uint FramebufferHandle;
     
-    public GLFramebuffer(GLRenderer renderer, GLPassBacking passBacking, ReadOnlySpan<IRenderTarget> colorAttachments, IRenderTarget? depthStencilAttachment)
+    public UntypedGLFramebuffer(GLRenderer renderer, GLPassBacking passBacking, ReadOnlySpan<IRenderTarget> colorAttachments, IRenderTarget? depthStencilAttachment)
     {
         _renderer = renderer;
         
@@ -115,7 +126,7 @@ public sealed class GLFramebuffer : IFramebuffer
         GC.SuppressFinalize(this);
     }
 
-    ~GLFramebuffer()
+    ~UntypedGLFramebuffer()
     {
         ReleaseUnmanagedResources();
     }

@@ -3,7 +3,7 @@ using CeresGL;
 
 namespace CeresGpu.Graphics.OpenGL;
 
-public sealed class GLRenderBuffer : IGLRenderTarget, IRenderTarget
+public sealed class GLRenderBuffer : IGLResizableRenderTarget
 {
     private readonly GLRenderer _renderer;
 

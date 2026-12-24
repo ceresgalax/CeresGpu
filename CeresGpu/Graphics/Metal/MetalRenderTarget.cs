@@ -3,7 +3,7 @@ using CeresGpu.MetalBinding;
 
 namespace CeresGpu.Graphics.Metal;
 
-public sealed class MetalRenderTarget : IMetalRenderTarget, IRenderTarget
+public sealed class MetalRenderTarget : IMetalRenderTarget, IRenderTarget, IMetalSampleable
 {
     private readonly MetalRenderer _renderer;
     
@@ -59,6 +59,11 @@ public sealed class MetalRenderTarget : IMetalRenderTarget, IRenderTarget
     public IntPtr GetCurrentFrameDrawable()
     {
         return _texturesByWorkingFrame[_renderer.WorkingFrame];
+    }
+
+    public IntPtr GetTextureHandleForCurrentFrame()
+    {
+        return GetCurrentFrameDrawable();
     }
 
     private void ReleaseUnmanagedResources()

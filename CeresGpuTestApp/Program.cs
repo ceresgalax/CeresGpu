@@ -11,15 +11,20 @@ GLFWWindowFactory windowFactory = new GLFWWindowFactory(Boot.MakeBaseWindowHints
 using IRenderer renderer = Boot.MakeRenderer(windowFactory);
 using GLFWWindow window = windowFactory.GetOrCreateWindow(); 
 
-FramebufferPass.RegisterSelf(renderer);
+//SwapchainPass.RegisterSelf(renderer);
 
 using ShaderManager shaderManager = new ShaderManager(renderer);
-using TestRenderer testRenderer = new TestRenderer(renderer, shaderManager, [typeof(FramebufferPass)]);
-using FramebufferPass pass = new FramebufferPass(renderer, renderer.GetSwapchainColorTarget());
-pass.SetClearColor(new Vector4(0f, 1f, 1f, 1f));
+
+using TestRenderer testRenderer = new TestRenderer(renderer, shaderManager, [SwapchainPass.Instance]);
+using IFramebuffer<SwapchainPass> framebuffer = renderer.CreateFramebuffer(
+    SwapchainPass.Instance,
+    colorAttachments: [renderer.GetSwapchainColorTarget()],
+    depthStencilAttachment: null
+);
+framebuffer.SetColorAttachmentProperties(0, new Vector4(0f, 1f, 1f, 1f));
 
 while (!window.ShouldClose) {
-    IPassEncoder encoder = renderer.CreatePassEncoder(pass);
+    IPassEncoder encoder = renderer.CreatePassEncoder(SwapchainPass.Instance, framebuffer);
     testRenderer.Draw(encoder);
     renderer.Present(1f / 60f);
     GLFW.PollEvents();

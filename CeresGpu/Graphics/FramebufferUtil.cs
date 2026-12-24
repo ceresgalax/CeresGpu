@@ -11,7 +11,7 @@ static class FramebufferUtil
         }
 
         if (passDefinition.DepthStencilAttachment.HasValue != (depthStencilAttachment != null)) {
-            throw new ArgumentOutOfRangeException(nameof(depthStencilAttachment));
+            throw new ArgumentOutOfRangeException(nameof(depthStencilAttachment), "RenderPass wants a depth attachment, but framebuffer is being created with a null depth attachment.");
         }
 
         uint currentWidth = 0;

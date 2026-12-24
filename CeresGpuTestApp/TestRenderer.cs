@@ -15,7 +15,7 @@ public sealed class TestRenderer : IDisposable
     private readonly IBuffer<TestShader.VertUniforms> _ubo;
     private readonly ITexture _texture;
         
-    public TestRenderer(IRenderer renderer, ShaderManager shaderManager, ReadOnlySpan<Type> passTypes)
+    public TestRenderer(IRenderer renderer, ShaderManager shaderManager, ReadOnlySpan<IRenderPass> passTypes)
     {
         TestShader shader = shaderManager.GetShader<TestShader>();
         PipelineDefinition pipelineDefinition = new PipelineDefinition();

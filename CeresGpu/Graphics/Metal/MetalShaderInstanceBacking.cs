@@ -16,7 +16,7 @@ public sealed class MetalShaderInstanceBacking : IShaderInstanceBacking
         
     private readonly Dictionary<MetalDescriptorBindingInfo, IMetalBuffer> _uniformBuffersByBinding = [];
     private readonly Dictionary<MetalDescriptorBindingInfo, IMetalBuffer> _storageBuffersByBinding = [];
-    private readonly Dictionary<MetalDescriptorBindingInfo, MetalTexture> _texturesByBinding = [];
+    private readonly Dictionary<MetalDescriptorBindingInfo, IMetalSampleable> _texturesByBinding = [];
     private readonly Dictionary<MetalDescriptorBindingInfo, MetalSampler> _samplersByBinding = [];
     
     public MetalShaderInstanceBacking(MetalRenderer renderer, MetalShaderBacking shader)
@@ -59,9 +59,9 @@ public sealed class MetalShaderInstanceBacking : IShaderInstanceBacking
         _storageBuffersByBinding[GetBinding(in info)] = (IMetalBuffer)buffer;
     }
 
-    public void SetTextureDescriptor(ITexture texture, in DescriptorInfo info)
+    public void SetTextureDescriptor(ISampleable texture, in DescriptorInfo info)
     {
-        _texturesByBinding[GetBinding(in info)] = (MetalTexture)texture;
+        _texturesByBinding[GetBinding(in info)] = (IMetalSampleable)texture;
     }
 
     public void SetSamplerDescriptor(ISampler sampler, in DescriptorInfo info)
@@ -112,7 +112,7 @@ public sealed class MetalShaderInstanceBacking : IShaderInstanceBacking
             
         }
         
-        foreach ((MetalDescriptorBindingInfo binding, MetalTexture texture) in _texturesByBinding) {
+        foreach ((MetalDescriptorBindingInfo binding, IMetalSampleable texture) in _texturesByBinding) {
             IntPtr encoder = _argumentEncoders[binding.AbstractedBufferIndex];
             uint stages = binding.Stage == ShaderStage.Vertex ? 0b01u : 0b10u;
             
@@ -124,7 +124,7 @@ public sealed class MetalShaderInstanceBacking : IShaderInstanceBacking
                 MetalApi.metalbinding_encode_sampler_argument(encoder, sampler.Handle, binding.SamplerBufferId.Value);    
             }
             if (binding.BufferId.HasValue) {
-                MetalApi.metalbinding_encode_texture_argument(encoder, renderCommandEncoder, texture.Handle, binding.BufferId.Value, stages);
+                MetalApi.metalbinding_encode_texture_argument(encoder, renderCommandEncoder, texture.GetTextureHandleForCurrentFrame(), binding.BufferId.Value, stages);
             }
         }
         

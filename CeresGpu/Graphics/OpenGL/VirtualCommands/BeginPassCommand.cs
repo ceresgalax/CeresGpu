@@ -4,7 +4,8 @@ using CeresGL;
 
 namespace CeresGpu.Graphics.OpenGL.VirtualCommands;
 
-public class BeginPassCommand(GLPassBacking passBacking, GLFramebuffer framebuffer) : IVirtualCommand
+public class BeginPassCommand<TRenderPass>(GLPassBacking passBacking, GLFramebuffer<TRenderPass> framebuffer) : IVirtualCommand
+    where TRenderPass : IRenderPass
 {
     public void Execute(GL gl)
     {

@@ -8,7 +8,7 @@ using PixelFormat = CeresGL.PixelFormat;
 
 namespace CeresGpu.Graphics.OpenGL
 {
-    public sealed class GLTexture : ITexture
+    public sealed class GLTexture : ITexture, IGLSampleable
     {
         private readonly IGLProvider _glProvider;
         

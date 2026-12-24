@@ -4,7 +4,7 @@ using CeresGpu.MetalBinding;
 
 namespace CeresGpu.Graphics.Metal
 {
-    public sealed class MetalTexture : ITexture, IDeferredDisposable
+    public sealed class MetalTexture : ITexture, IMetalSampleable, IDeferredDisposable
     {
         private readonly MetalRenderer _renderer;
         private IntPtr _texture;
@@ -15,6 +15,8 @@ namespace CeresGpu.Graphics.Metal
 
         public IntPtr Handle => _texture;
         public IntPtr WeakHandle => _weakHandle;
+
+        public IntPtr GetTextureHandleForCurrentFrame() => _texture;
         
         public MetalTexture(MetalRenderer renderer)
         {
